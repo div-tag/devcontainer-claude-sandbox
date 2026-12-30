@@ -8,25 +8,20 @@
 │                              │──▶ egress ────────▶ hosts in allowlist.txt
 └──────────────────────────────┘
 ```
-This is a personal project to have an easy to deploy devcontainer to isolate
-Claude, and other tools or projects as much as possible from the host
-environment.
+This is a personal project to have an easy to deploy devcontainer to isolate Claude, and other tools or projects as much as possible from the host environment.
 
 This is very much a work in progress, and may or may not work at the moment.
-It has been developed with Claude's help, although not directly yet as I am
-still getting the container set up!
+It has been developed with Claude's help, although not directly yet as I am still getting the container set up!
 
-It is intended to be usable with either standard docker runc, or docker with
-Kata.
+It is intended to be usable with either standard docker runc, or docker with Kata.
 
 It is being built and tested on Fedora Workstation 45.
+
 Requirements:
 - docker
 - docker compose
-- kata-runtime for better isolation (optional, remove the compose.kata.conf from
-  devcontainer.json if not using kata)
-  - kata requires manual installation as the fedora repository version (3.x) is
-    too old to work with current docker releases (28+).
+- kata-runtime for better isolation (optional, remove the `compose.kata.conf` from `devcontainer.json` if not using kata)
+  - kata requires manual installation as the fedora repository version (3.x) is too old to work with current docker releases (28+).
 
 
 ## Start
