@@ -19,6 +19,21 @@ Needs Docker Engine 28+ or a current Docker Desktop, with Compose v2.
 2. Open the folder in VS Code or Zed and choose "Reopen/Open in Container".
 3. Inside, run `bash .devcontainer/verify.sh`, then `claude`.
 
+### Keyring option
+
+`set-token.sh --keyring` (also works with `--login`) stores the token in the
+system keyring instead of a file: `secret-tool` on Linux (package
+`libsecret-tools`), `security` on macOS. Each time the sandbox starts,
+`fetch-token.sh` (devcontainer `initializeCommand`, runs on the host) reads it
+and writes a runtime copy to `~/.config/claude-sandbox/run/token`, which is what
+`claude-proxy` mounts. On Linux that path is a symlink into `$XDG_RUNTIME_DIR`
+(tmpfs, gone at logout). On macOS it is a 0600 file on disk, so the keyring
+protects the token at rest only. Windows is not supported. Rename this folder to
+`.devcontainer` to use it, since `initializeCommand` and the mounts assume that name.
+
+Without `--keyring`, the token is stored in a file and copied to the same
+runtime path at start.
+
 The token is stored in `~/.config/claude-sandbox/token` on the host. It survives
 rebuilds and is shared by all projects that use this setup. Don't run `/login`
 inside the sandbox. It is disabled, and its network access is blocked.

@@ -88,4 +88,5 @@ volumes:
 secrets:
   claude_token:
     # Outside the project on purpose: the project is mounted into the sandbox.
-    file: ${HOME:-${USERPROFILE}}/.config/claude-sandbox/token
+    # Written by fetch-token.sh from the keyring or the token file (see set-token.sh).
+    file: ${HOME:-${USERPROFILE}}/.config/claude-sandbox/run/token

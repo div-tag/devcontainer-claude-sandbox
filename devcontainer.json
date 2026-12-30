@@ -1,5 +1,6 @@
 {
   "name": "claude-sandbox",
+  "initializeCommand": ["bash", ".devcontainer/fetch-token.sh"],
   "dockerComposeFile": ["compose.yaml", "compose.kata.yaml"],
   "service": "dev",
   "workspaceFolder": "/workspace",
