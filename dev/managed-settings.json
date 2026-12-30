@@ -1,6 +1,0 @@
-{
-  "env": {
-    "ANTHROPIC_BASE_URL": "http://claude-proxy:8080"
-  },
-  "skipWebFetchPreflight": true
-}
