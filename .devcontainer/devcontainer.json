@@ -1,0 +1,28 @@
+{
+  "name": "claude-sandbox",
+  "dockerComposeFile": ["compose.yaml", "compose.kata.yaml"],
+  "service": "dev",
+  "workspaceFolder": "/workspace",
+  "remoteUser": "dev",
+  "overrideCommand": false,
+  "shutdownAction": "stopCompose",
+  "remoteEnv": {
+    "SSH_AUTH_SOCK": "",
+    "GPG_AGENT_INFO": ""
+  },
+  "postAttachCommand": "find /tmp -maxdepth 1 \\( -name 'vscode-ssh-auth-*.sock' -o -name 'vscode-remote-containers-ipc-*.sock' \\) -delete 2>/dev/null; true",
+  "customizations": {
+    "vscode": {
+      "extensions": ["anthropic.claude-code"],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "zsh",
+        "claudeCode.disableLoginPrompt": true,
+        "task.allowAutomaticTasks": "off",
+        "git.terminalAuthentication": false
+      }
+    },
+    "zed": {
+      "extensions": []
+    }
+  }
+}

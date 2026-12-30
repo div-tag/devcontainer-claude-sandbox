@@ -1,0 +1,26 @@
+# Hosts the sandbox may reach (HTTPS only). A leading dot includes subdomains.
+# Every line is also a place data can be sent to, so keep it short.
+# Edit on the host, then restart the egress container.
+#
+# Do NOT add api.anthropic.com: Claude goes through claude-proxy, and leaving
+# it off stops code from uploading files with an attacker's own API key.
+
+# npm
+registry.npmjs.org
+
+# VS Code server and extensions
+update.code.visualstudio.com
+vscode.download.prss.microsoft.com
+marketplace.visualstudio.com
+.gallery.vsassets.io
+.gallerycdn.vsassets.io
+
+# Zed
+.zed.dev
+
+# GitHub. Off by default: anyone can push stolen data to a repo or gist.
+# Uncomment for git over HTTPS, or for language servers Zed downloads from there.
+# github.com
+# codeload.github.com
+# release-assets.githubusercontent.com
+# raw.githubusercontent.com
