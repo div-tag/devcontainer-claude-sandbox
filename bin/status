@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Show this project's sandbox containers and the other devsandboxes on this host.
+set -euo pipefail
+. "$(cd "$(dirname "$0")" && pwd -P)/../lib/common.sh"
+load_config; detect_engine; setup_vars
+echo "this project: $PROJECT ($PROJECT_DIR)"
+"$ENGINE" ps -a --filter "label=com.docker.compose.project=$PROJECT" --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'
+echo; echo "all devsandboxes:"
+"$ENGINE" ps -a --format '{{.Label "com.docker.compose.project"}}' | grep '^dsb-' | sort | uniq -c || echo "  none"

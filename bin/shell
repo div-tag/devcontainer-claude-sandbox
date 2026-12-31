@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Open a shell (or run a command) inside the sandbox: bin/shell [command...]
+set -euo pipefail
+. "$(cd "$(dirname "$0")" && pwd -P)/../lib/common.sh"
+load_config; detect_engine; setup_vars
+[ $# -gt 0 ] || set -- sh -c 'command -v zsh >/dev/null 2>&1 && exec zsh || exec bash'
+exec "${COMPOSE[@]}" --project-directory "$SANDBOX_DIR" -f "$SANDBOX_DIR/compose.yaml" -p "$PROJECT" exec dev "$@"

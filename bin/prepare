@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# Host-side setup. Run by bin/up and by the editor's initializeCommand. Idempotent.
+#   - detects engine + runtime (kata > gVisor > default), writes the generated .env
+#   - starts the sidecars and streams secrets into their tmpfs (never env, argv or disk)
+#   - writes the dev container's env (placeholders only) and prints warnings
+# Usage: prepare [--build]
+set -euo pipefail
+. "$(cd "$(dirname "$0")" && pwd -P)/../lib/common.sh"
+
+BUILD=0
+for a in "$@"; do
+  case $a in --build) BUILD=1 ;; -h|--help) sed -n '2,7p' "$0"; exit 0 ;; *) die "unknown option $a" ;; esac
+done
+
+load_config
+detect_engine
+detect_runtime
+setup_vars
+mk_run_dir
+
+# ---- project mount ---------------------------------------------------------------
+PROJECT_SRC=$PROJECT_DIR
+SANDBOX_SRC=$SANDBOX_DIR
+# When this runs inside a container, bind-mount sources must be paths on the engine's host.
+[ -z "${SANDBOX_HOST_PROJECT_DIR:-}" ] || PROJECT_SRC=$SANDBOX_HOST_PROJECT_DIR
+[ -z "${SANDBOX_HOST_DIR:-}" ] || SANDBOX_SRC=$SANDBOX_HOST_DIR
+GIT_HOOKS_SRC=$RUN_DIR/empty; GIT_HOOKS_TGT=/run/devsandbox/unused-hooks
+GIT_CONFIG_SRC=$RUN_DIR/empty/.keep; GIT_CONFIG_TGT=/run/devsandbox/unused-config
+if [ "$PROJECT_MOUNT" = rw-protect-git ]; then
+  if [ -d "$PROJECT_DIR/.git/hooks" ] && [ -f "$PROJECT_DIR/.git/config" ]; then
+    GIT_HOOKS_SRC=${PROJECT_SRC}/.git/hooks;   GIT_HOOKS_TGT=/workspace/.git/hooks
+    GIT_CONFIG_SRC=${PROJECT_SRC}/.git/config; GIT_CONFIG_TGT=/workspace/.git/config
+  else
+    warn "no plain .git directory in $PROJECT_DIR; .git/hooks and .git/config are NOT protected"
+  fi
+fi
+if [ "$PROJECT_MOUNT" = copy ]; then PROJECT_SRC=sandbox-project; fi
+
+# ---- Claude state: ephemeral (deleted by bin/down) unless PERSIST_CLAUDE_STATE=1 ---------
+if [ "$PERSIST_CLAUDE_STATE" = 1 ]; then CLAUDE_STATE_SRC=$DATA_DIR/claude-home; else CLAUDE_STATE_SRC=$RUN_DIR/claude-home; fi
+( umask 077; mkdir -p "$CLAUDE_STATE_SRC" )
+
+# ---- secrets -----------------------------------------------------------------------
+[ -n "$(rules_active)" ] || die "proxy/rules.conf has no rules"
+SECRET_STREAM=""
+MISSING=""
+for n in $(rules_secret_names); do
+  valid_secret_name "$n" || die "invalid secret name in rules.conf: $n"
+  if v=$(secret_get "$n"); then SECRET_STREAM="$SECRET_STREAM$n=$v
+"; else MISSING="$MISSING $n"; fi
+done
+
+claude_auth=$CLAUDE_AUTH
+if [ "$claude_auth" = auto ]; then
+  case "$(secret_get CLAUDE_TOKEN || true)" in sk-ant-api*) claude_auth=apikey ;; *) claude_auth=oauth ;; esac
+fi
+
+# ---- dev.env, passthrough.env, firewall hosts --------------------------------------------
+case $SECRETS_MODE in reverse) proxy_url=http://egress:3128 ;; *) proxy_url=http://mitm:8081 ;; esac
+USE_MITM=0; [ "$SECRETS_MODE" = reverse ] || USE_MITM=1
+{
+  echo "# generated; placeholders only"
+  if [ "$claude_auth" = apikey ]; then echo "ANTHROPIC_AUTH_TOKEN=placeholder"; else echo "CLAUDE_CODE_OAUTH_TOKEN=placeholder"; fi
+  for p in HTTP_PROXY HTTPS_PROXY http_proxy https_proxy; do echo "$p=$proxy_url"; done
+  echo "DEVSANDBOX=1"
+  echo "DEVSANDBOX_RUNTIME=$SANDBOX_RUNTIME"
+  echo "DEVSANDBOX_SECRETS_MODE=$SECRETS_MODE"
+  if [ "$USE_MITM" = 1 ]; then
+    for p in NODE_EXTRA_CA_CERTS SSL_CERT_FILE REQUESTS_CA_BUNDLE CURL_CA_BUNDLE GIT_SSL_CAINFO; do
+      case $p in NODE_EXTRA_CA_CERTS) echo "$p=/etc/devsandbox/ca/mitm-ca.crt" ;; *) echo "$p=/etc/devsandbox/ca/bundle.crt" ;; esac
+    done
+    rules_active | awk 'NF >= 6 { print $6 "=placeholder:" $3 }'
+  fi
+} > "$RUN_DIR/dev.env"
+
+PASS_VARS=""
+: > "$RUN_DIR/passthrough.env"; chmod 600 "$RUN_DIR/passthrough.env"
+if [ -f "$PASSTHROUGH_FILE" ]; then
+  file_private "$PASSTHROUGH_FILE" || warn "$PASSTHROUGH_FILE is accessible by others (chmod 600)"
+  grep -Ev '^[[:space:]]*(#|$)' "$PASSTHROUGH_FILE" > "$RUN_DIR/passthrough.env" || true
+  PASS_VARS=$(cut -d= -f1 "$RUN_DIR/passthrough.env" | paste -sd, -)
+fi
+echo "DEVSANDBOX_PASSTHROUGH_VARS=$PASS_VARS" >> "$RUN_DIR/dev.env"
+
+if [ "$USE_MITM" = 1 ]; then rules_active | awk '{print $2}' | sort -u > "$RUN_DIR/egress/rules-hosts.txt"
+else : > "$RUN_DIR/egress/rules-hosts.txt"; fi
+
+write_env
+
+# ---- network (internal, no host gateway address where the engine supports it) ----------
+if ! "$ENGINE" network inspect "$SANDBOX_NET" >/dev/null 2>&1; then
+  "$ENGINE" network create --internal --label "devsandbox=$PROJECT" \
+      -o com.docker.network.bridge.gateway_mode_ipv4=isolated "$SANDBOX_NET" >/dev/null 2>&1 \
+  || "$ENGINE" network create --internal --label "devsandbox=$PROJECT" "$SANDBOX_NET" >/dev/null \
+  || die "cannot create network $SANDBOX_NET"
+  if [ "$ENGINE" = docker ] && ! "$ENGINE" network inspect "$SANDBOX_NET" -f '{{json .Options}}' 2>/dev/null | grep -q isolated; then
+    warn "this engine ignored gateway_mode_ipv4=isolated (needs Docker 28+): host services bound to 0.0.0.0 may be reachable from the sandbox via the bridge address. Firewall them."
+  fi
+fi
+
+# ---- sidecars --------------------------------------------------------------------------
+[ "$BUILD" = 0 ] || dc build
+services="secrets-proxy egress"; [ "$USE_MITM" = 0 ] || services="$services mitm"
+# shellcheck disable=SC2086
+dc up -d $services >&2
+
+inject() { # service
+  wait_for "$1 to start" 30 dc exec -T "$1" true
+  # A previous run's secrets live in tmpfs until restart; always start from a clean proxy.
+  if dc exec -T "$1" test -e /run/secrets/.ready >/dev/null 2>&1; then dc restart "$1" >/dev/null 2>&1; wait_for "$1 to restart" 30 dc exec -T "$1" true; fi
+  printf '%s' "$SECRET_STREAM" | dc exec -T "$1" inject >&2
+}
+inject secrets-proxy
+[ "$USE_MITM" = 0 ] || inject mitm
+
+wait_for "secrets-proxy to become healthy" 40 dc exec -T secrets-proxy curl -fsS http://127.0.0.1:8080/healthz
+SECRET_STREAM=""
+
+PROXY_IP=$(container_ip secrets-proxy) || die "secrets-proxy is not running"
+EGRESS_IP=$(container_ip egress) || die "egress is not running"
+MITM_IP=""
+if [ "$USE_MITM" = 1 ]; then
+  MITM_IP=$(container_ip mitm) || die "mitm is not running"
+  wait_for "mitm CA" 30 dc exec -T mitm test -s /run/mitm/mitmproxy-ca-cert.pem
+  dc exec -T mitm cat /run/mitm/mitmproxy-ca-cert.pem > "$RUN_DIR/ca/mitm-ca.crt"
+  { dc exec -T secrets-proxy cat /etc/ssl/certs/ca-certificates.crt; cat "$RUN_DIR/ca/mitm-ca.crt"; } > "$RUN_DIR/ca/bundle.crt"
+fi
+write_env
+
+# ---- copy mode: seed the project volume (only if empty) -----------------------------------
+if [ "$PROJECT_MOUNT" = copy ]; then
+  dc up --no-start dev >&2
+  vol=${PROJECT}_sandbox-project
+  if [ -z "$("$ENGINE" run --rm -v "$vol:/dst" --entrypoint sh "$DEV_IMAGE" -c 'ls -A /dst | head -n1')" ]; then
+    info "copying project into volume $vol ..."
+    tar -C "$PROJECT_DIR" --exclude=./.devcontainer -cf - . \
+      | "$ENGINE" run --rm -i -u 0 -v "$vol:/dst" --entrypoint sh "$DEV_IMAGE" -c "tar -xf - -C /dst && chown -R $HOST_UID:$HOST_UID /dst"
+  fi
+fi
+
+# ---- report ----------------------------------------------------------------------------
+info ""
+info "devsandbox $PROJECT  (engine: $ENGINE, runtime: $SANDBOX_RUNTIME - $RUNTIME_NOTE)"
+info "  project: $PROJECT_DIR ($PROJECT_MOUNT), secrets mode: $SECRETS_MODE"
+[ -z "$MISSING" ] || warn "no value for secret(s):$MISSING  (set with: $SANDBOX_DIR/bin/secret set NAME)"
+if [ -n "$PASS_VARS" ]; then
+  warn "PASSTHROUGH ACTIVE: $PASS_VARS will be readable by everything inside the container ($PASSTHROUGH_FILE)"
+fi

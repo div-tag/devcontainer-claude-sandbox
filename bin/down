@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Stop the sandbox and remove everything it created: bin/down [--purge]
+#   --purge   also delete persisted Claude state (PERSIST_CLAUDE_STATE=1)
+#   --images  also remove the built images (next start rebuilds them)
+set -euo pipefail
+. "$(cd "$(dirname "$0")" && pwd -P)/../lib/common.sh"
+PURGE=0; IMAGES=0
+for a in "$@"; do case $a in --purge) PURGE=1 ;; --images) IMAGES=1 ;; *) die "unknown option $a" ;; esac; done
+load_config; detect_engine; detect_runtime; setup_vars
+[ -f "$SANDBOX_DIR/.env" ] || { mk_run_dir; write_env; }   # compose needs the variables to resolve
+dc down -v --remove-orphans >&2 || true
+"$ENGINE" network rm "$SANDBOX_NET" >/dev/null 2>&1 || true
+"$ENGINE" volume rm "${PROJECT}_sandbox-project" >/dev/null 2>&1 || true
+if [ "$IMAGES" = 1 ]; then dc down --rmi all >&2 || true; "$ENGINE" rmi "$DEV_IMAGE" >/dev/null 2>&1 || true; fi
+rm -rf "$RUN_DIR"
+[ "$PURGE" = 0 ] || rm -rf "$DATA_DIR"
+rm -f "$SANDBOX_DIR/.env" "$SANDBOX_DIR"/.env.??????
+info "devsandbox $PROJECT removed."
+[ ! -d "$DATA_DIR" ] || info "Persisted Claude state kept in $DATA_DIR (bin/down --purge deletes it)."
