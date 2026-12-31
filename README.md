@@ -108,7 +108,7 @@ Nothing is verified on a real host yet. Detail and reasoning: [progress.md](prog
 | `bin/up` / `down` / `shell` / `status` / `secret` / `verify` | Statically tested | `prepare`, `up`, `down`, `shell`, `status` run against a stub engine; `secret`, `verify`, `sync-out` syntax-checked only |
 | Cleanup and concurrent sandboxes | Statically tested | Names derive from the project path hash; stub `down` removes containers by label (also ones started under an editor project name) and generated files; no real residue check |
 | Auto cleanup watcher (`bin/watch`, `AUTO_DOWN`) | Statically tested | Stub engine: waits for dev, tolerates a short blip, cleans up after the grace period, survives an editor rebuild; never run against a real editor |
-| Editor flows (VS Code, Zed) | Written | `dev` is alone in `compose.yaml` and the sidecars in `compose.sidecars.yaml`, so an editor cannot start a second set; relies on `initializeCommand`; Zed unverified |
+| Editor flows (VS Code, Zed) | Written | Zed terminal env fix (`remoteEnv`) added, unconfirmed; Zed terminal still starts bash; `dev` is alone in `compose.yaml` and the sidecars in `compose.sidecars.yaml`, so an editor cannot start a second set; relies on `initializeCommand`; Zed unverified |
 | Run within itself (requirement 12) | Written (partial) | Works from a VM or container with host path overrides; a sandbox starting another from inside the dev container is Not started |
 | Image builds (`Dockerfile`, all targets) | Written | Never built; Claude apt signer fingerprint unchecked |
 | Platforms: Fedora, Ubuntu | Written | Primary targets, not yet run |

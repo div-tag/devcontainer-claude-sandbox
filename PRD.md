@@ -144,6 +144,7 @@ Compatibility matrix (target support level):
 - The devcontainer CLI probably ignores `COMPOSE_PROJECT_NAME` from `.env` and uses its own project name. The design no longer depends on it (labels, sidecars in a separate compose file, fixed volume name), but it has not been confirmed on a real host.
 - `bin/watch` cleans up after any stop of `dev` (also a manual `docker stop`), and a first start that takes longer than `DSB_WATCH_START` (900 s) is cleaned up too. Behaviour unconfirmed with real editors.
 - Zed may not run `initializeCommand`.
+- Zed's terminal may not inherit the container env or the passwd shell; `remoteEnv` for the env is a guess, unconfirmed; the shell is not fixed. `remoteEnv` blocks mitm mode and API-key auth under editors.
 - The Claude apt signer fingerprint in the Dockerfile is unverified.
 - Docker below 28 cannot hide the bridge address.
 - Rootless podman needs uid mapping and runtime discovery work.

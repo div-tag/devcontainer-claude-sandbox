@@ -8,7 +8,17 @@
   "shutdownAction": "stopCompose",
   "remoteEnv": {
     "SSH_AUTH_SOCK": "",
-    "GPG_AGENT_INFO": ""
+    "GPG_AGENT_INFO": "",
+    "ANTHROPIC_BASE_URL": "http://secrets-proxy:8080/anthropic",
+    "CLAUDE_CODE_OAUTH_TOKEN": "placeholder",
+    "CLAUDE_CONFIG_DIR": "/home/dev/.claude",
+    "HTTP_PROXY": "http://egress:3128",
+    "HTTPS_PROXY": "http://egress:3128",
+    "http_proxy": "http://egress:3128",
+    "https_proxy": "http://egress:3128",
+    "NO_PROXY": "localhost,127.0.0.1,::1,secrets-proxy,egress",
+    "no_proxy": "localhost,127.0.0.1,::1,secrets-proxy,egress",
+    "NODE_USE_ENV_PROXY": "1"
   },
   "postAttachCommand": "find /tmp -maxdepth 1 \\( -name 'vscode-ssh-auth-*.sock' -o -name 'vscode-remote-containers-ipc-*.sock' \\) -delete 2>/dev/null; true",
   "customizations": {

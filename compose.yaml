@@ -45,6 +45,8 @@ services:
     env_file:
       - ${RUN_DIR:?}/dev.env           # placeholders and proxy settings (no secrets)
       - ${RUN_DIR:?}/passthrough.env   # opt-in standard secret passing (visible in the container)
+    # NOTE: the proxy/ANTHROPIC values below are duplicated as placeholders in devcontainer.json remoteEnv, because an
+    # editor terminal may not inherit the container env. Keep both in step. remoteEnv wins over dev.env, so mitm mode and apikey auth are not supported under an editor until that is handled.
     environment:
       ANTHROPIC_BASE_URL: http://secrets-proxy:8080/anthropic
       CLAUDE_CONFIG_DIR: /home/dev/.claude

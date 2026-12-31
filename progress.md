@@ -52,6 +52,14 @@ Decision record and session history. Current feature status is in the README ("I
 
 ## Session log (newest first)
 
+### 2026-12-31 (Zed terminal: shell and internet)
+- Problem (user report): Zed connects, but its terminal is bash/sh and `claude` there cannot reach the internet; `bin/up` + `bin/shell` works. Cause **unconfirmed** (user could not run diagnostics): the Zed terminal probably does not get the container env (proxy vars, `ANTHROPIC_BASE_URL`, placeholder token) and does not use the passwd shell.
+- Decisions (interview): zsh when installed, else bash (a `Dockerfile` bashrc hand-over was tried and then reverted at the user's request); placeholder-only vars in `devcontainer.json` `remoteEnv` (invariant 1 intact).
+- Changed: `devcontainer.json` `remoteEnv` gained the reverse-mode proxy vars, `ANTHROPIC_BASE_URL`, `CLAUDE_CONFIG_DIR`, `NODE_USE_ENV_PROXY` and `CLAUDE_CODE_OAUTH_TOKEN=placeholder`; comment in `compose.yaml` about the duplication; PRD risk and README status note. The shell problem (Zed terminal starts bash) is not fixed.
+- Deviation from the plan: skipped the Dockerfile `ENV` idea. Image `ENV` is part of the same container env as `env_file`, so it would not help if the terminal drops container env. No `SHELL` in `remoteEnv` either (a static zsh path breaks `WITH_ZSH=0`).
+- Known limitation: `remoteEnv` is static and overrides `dev.env`, so mitm mode and API-key auth do not work under an editor yet. `${containerEnv:VAR:default}` could fix that if Zed supports it (unknown).
+- Tested: `jq` parses `devcontainer.json`. Not tested: image build, Zed. To verify after a rebuild, in the Zed terminal check `$SHELL`, `env | grep -iE 'proxy|ANTHROPIC'`, and run `claude`.
+
 ### 2026-12-31 (later): start/stop reliability and less duplication
 - Problem: under Zed, egress was reported unhealthy and `bin/down` left the containers Zed started. Theory (not confirmed, no engine here): the devcontainer CLI runs compose under its own project name; `dev` had `depends_on` on the sidecars, so the editor created a second, unconfigured sidecar set that `bin/down` (project `dsb-<hash>`) could not see.
 - Decisions (from an interview): no separate diagnosis step; `bin/prepare` and `bin/up` stay separate files (the editor needs `prepare` alone) and duplication moves into `lib/common.sh`; `bin/down` finds everything by label and closing the editor triggers automatic cleanup.
