@@ -3,7 +3,7 @@
 Decision record and session history. Current feature status is in the README ("Implementation status"); requirements are in `PRD.md`.
 
 ## Current state (2026-12-31)
-- The whole implementation is written but **uncommitted** and has **never run on a real container engine**.
+- The whole implementation is written and committed (`fce8399`, branch `refactor`) but has **never run on a real container engine**.
 - Only static checks have been done (see the session log). No image has been built; `compose.yaml` has not been parsed by compose.
 
 ## Decisions and reasoning
@@ -45,7 +45,6 @@ Decision record and session history. Current feature status is in the README ("I
 3. Start two projects at once; run `bin/down` and check for residue.
 4. VS Code and Zed flows; macOS, WSL2 and podman passes.
 5. Design and test R12 nesting.
-6. Commit.
 
 ## Session log (newest first)
 
@@ -53,9 +52,10 @@ Decision record and session history. Current feature status is in the README ("I
 - Interviewed on documentation, then wrote `CLAUDE.md`, `PRD.md` and this file; added an Implementation status section and a not-yet-verified banner to the README.
 - Decisions: `CLAUDE.md` covers this repo only; the PRD is a full formal PRD; the README holds feature status, this file holds reasoning and history; Claude keeps both current each session.
 - Recorded that requirement 12 is only partly addressed.
+- Later in the session: the work was committed as `fce8399`; removed the stale "uncommitted" notes (current state and next steps).
 
 ### 2026-12-30
 - Interviewed on the 13 requirements and architecture (answers are in the decision table above), wrote the plan, then implemented everything: `compose.yaml`, `Dockerfile`, `devcontainer.json`, `sandbox.conf`, `bin/*`, `lib/*`, `proxy/*`, `egress/*`, `dev/*`, README, `.gitignore`.
 - Static checks only: `bash -n`/`sh -n` on every script; nginx location rendering run with redirected paths for oauth, API-key, custom-header and missing-secret rules (output as expected); runtime detection against a fake engine (picked gVisor); the file secret backend round-trip (mode 600 enforced, loose permissions refused); `bin/prepare` and `bin/down` against a stub `docker` (generated `.env`, `dev.env`, secret stream on stdin, passthrough warning, cleanup of generated files).
 - Not possible on this machine: compose parsing, image builds, `nginx -t`, python compile of the mitm addon, shellcheck.
-- Nothing committed.
+- Nothing committed at the end of this session (committed later as `fce8399`).
