@@ -4,7 +4,6 @@
   "dockerComposeFile": ["compose.yaml"],
   "service": "dev",
   "workspaceFolder": "/workspace",
-  "remoteUser": "dev",
   "overrideCommand": false,
   "shutdownAction": "stopCompose",
   "remoteEnv": {

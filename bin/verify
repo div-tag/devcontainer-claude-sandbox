@@ -2,12 +2,12 @@
 # Check the running sandbox from both sides. Run after bin/up.
 set -uo pipefail
 . "$(cd "$(dirname "$0")" && pwd -P)/../lib/common.sh"
-load_config; detect_engine; detect_runtime; setup_vars
+init_env; detect_runtime
 fail=0
 ok()  { printf '  ok    %s\n' "$1"; }
 bad() { printf '  FAIL  %s\n' "$1"; fail=1; }
 
-id=$(dc ps -q dev 2>/dev/null | head -n1)
+id=$(dev_id)
 [ -n "$id" ] || die "dev container is not running (bin/up first)"
 insp=$("$ENGINE" inspect "$id")
 
@@ -22,10 +22,10 @@ echo "  mounts:"; printf '%s\n' "$mounts" | sed 's/^/        /'
 leak=0
 for n in $(rules_secret_names); do
   v=$(secret_get "$n" || true); [ -n "$v" ] || continue
-  for c in $(dc ps -q dev); do "$ENGINE" inspect "$c" | grep -qF "$v" && leak=1; done
+  for c in $(dev_id); do "$ENGINE" inspect "$c" | grep -qF "$v" && leak=1; done
 done
 [ $leak = 0 ] && ok "no real secret in 'inspect' output of the dev container" || bad "a real secret appears in the dev container's configuration"
 
 echo "Inside view"
-dc exec -T dev bash /workspace/.devcontainer/lib/verify-inside.sh || fail=1
+dev_exec bash /workspace/.devcontainer/lib/verify-inside.sh || fail=1
 exit $fail

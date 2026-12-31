@@ -8,9 +8,9 @@ user docs and the feature status table in `README.md`.
 Ignore `/workspace/.devcontainer` completely.
 
 ## Layout
-- `bin/prepare`: the single host-side entry point (engine/runtime detection, `.env`, sidecars, secret staging). `bin/up` and the editor's `initializeCommand` both call it.
-- `bin/up|down|shell|status|secret|verify|sync-out`: terminal commands. `lib/common.sh` holds all shared helpers (`load_config`, `detect_engine`, `detect_runtime`, `setup_vars`, `dc`, `write_env`, secret backends). `lib/verify-inside.sh` runs inside the sandbox.
-- `compose.yaml`: services `dev`, `secrets-proxy`, `egress`, `mitm` (profile). Variables come from the generated `.env`.
+- `bin/prepare`: the single host-side entry point (engine/runtime detection, `.env`, sidecars, secret staging). It never starts `dev`: `bin/up` calls it and then starts `dev`; the editor's `initializeCommand` calls it and the editor starts `dev`. It also starts `bin/watch` (AUTO_DOWN), which runs `bin/down` after `dev` has stopped for a while.
+- `bin/up|down|shell|status|secret|verify|sync-out`: terminal commands. `lib/common.sh` holds all shared helpers (`load_config`, `detect_engine`, `detect_runtime`, `setup_vars`, `init_env`, `dc_dev`/`dc_sidecars`, `dev_id`/`dev_exec`, the steps `prepare` calls, `write_env`, secret backends). `lib/verify-inside.sh` runs inside the sandbox.
+- `compose.yaml`: only `dev` (an editor starts it under its own compose project name, so it must not depend on the sidecars). `compose.sidecars.yaml`: `secrets-proxy`, `egress`, `mitm` (profile); only `bin/prepare` starts them. Every container carries the label `devsandbox.project`; scripts find `dev` by that label, never by compose project. Variables come from the generated `.env`.
 - `Dockerfile`: targets `dev`, `secrets-proxy`, `egress`, `mitm`, all `FROM ubuntu:latest`.
 - `proxy/`: `rules.conf` (injection rules), `entrypoint.sh` (renders nginx), `inject.sh` (stdin to tmpfs), `mitm_addon.py`. `egress/`: squid config and allowlists. `dev/`: files baked into the dev image. `sandbox.conf`: defaults.
 

@@ -1,0 +1,75 @@
+# Sidecars: started and stopped only by bin/prepare / bin/down, always in project dsb-<hash>,
+# whichever project name an editor gives the dev container (see compose.yaml). Variables come from .env.
+#
+#   secrets-proxy holds real secrets (tmpfs only) and injects them into allowed requests
+#   egress        domain-allowlist forward proxy (the firewall)
+#   mitm          optional TLS-intercepting secret substitution (SECRETS_MODE=mitm|both)
+
+services:
+  secrets-proxy:
+    build: { context: ., target: secrets-proxy }
+    runtime: ${SIDECAR_RUNTIME:?run bin/prepare first}
+    init: true
+    labels:
+      devsandbox.project: ${SANDBOX_PROJECT:?run bin/prepare first}
+    networks: [sandbox, outside]
+    volumes:
+      - ./proxy/rules.conf:/etc/devsandbox/rules.conf:ro
+    read_only: true
+    tmpfs:
+      - /run/secrets:mode=0700,uid=33,gid=33
+      - /run/nginx:mode=0700,uid=33,gid=33
+      - /tmp:mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  egress:
+    build: { context: ., target: egress }
+    runtime: ${SIDECAR_RUNTIME:?run bin/prepare first}
+    init: true
+    labels:
+      devsandbox.project: ${SANDBOX_PROJECT:?run bin/prepare first}
+    networks: [sandbox, outside]
+    volumes:
+      - ./egress/allowlist.txt:/etc/squid/allowlist.txt:ro
+      - ./egress/allowlist.local.txt:/etc/squid/allowlist.local.txt:ro
+      - ${RUN_DIR:?}/egress/rules-hosts.txt:/etc/squid/rules-hosts.txt:ro
+    read_only: true
+    tmpfs: ["/tmp", "/run"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "grep", "-qh", ":0C38 .* 0A ", "/proc/net/tcp", "/proc/net/tcp6"]   # port 3128 listening
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mitm:
+    profiles: ["mitm"]
+    build: { context: ., target: mitm }
+    runtime: ${SIDECAR_RUNTIME:?run bin/prepare first}
+    init: true
+    labels:
+      devsandbox.project: ${SANDBOX_PROJECT:?run bin/prepare first}
+    networks: [sandbox, outside]
+    volumes:
+      - ./proxy/rules.conf:/etc/devsandbox/rules.conf:ro
+    read_only: true
+    tmpfs:
+      - /run/secrets:mode=0700,uid=33,gid=33
+      - /run/mitm:mode=0700,uid=33,gid=33
+      - /tmp:mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  # Created by bin/prepare (internal, no host gateway address) and removed by bin/down.
+  sandbox:
+    external: true
+    name: ${SANDBOX_NET:?run bin/prepare first}
+  outside: {}

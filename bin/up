@@ -4,7 +4,5 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd -P)
 "$here/prepare" "$@"
 . "$here/../lib/common.sh"
-load_config; detect_engine; setup_vars
-dc up -d dev >&2
-info ""
-info "Ready. Shell: $SANDBOX_DIR/bin/shell    Stop and clean up: $SANDBOX_DIR/bin/down"
+init_env
+dev_up

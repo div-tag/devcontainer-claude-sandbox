@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Internal: started detached by bin/prepare (AUTO_DOWN=1). Runs bin/down once the dev container has
+# been gone for a while, so closing an editor (which only stops containers) still cleans up everything.
+#   - waits up to DSB_WATCH_START (900 s) for dev to start the first time, or again after a new prepare
+#     (an editor rebuild runs prepare, then builds and starts dev)
+#   - once dev was seen running and then stops, waits DSB_WATCH_GRACE (30 s) before cleaning up
+set -uo pipefail
+. "$(cd "$(dirname "$0")" && pwd -P)/../lib/common.sh"
+init_env
+
+START=${DSB_WATCH_START:-900}; GRACE=${DSB_WATCH_GRACE:-30}; POLL=${DSB_WATCH_POLL:-3}
+gone_since=$SECONDS
+
+while :; do
+  [ -d "$RUN_DIR" ] || exit 0                  # bin/down already ran
+  if ! id=$(dev_id -a); then                   # engine not answering: say nothing, count nothing
+    gone_since=$SECONDS
+  elif [ -n "$id" ] && [ "$("$ENGINE" inspect -f '{{.State.Running}}' "$id" 2>/dev/null)" = true ]; then
+    : > "$RUN_DIR/seen-running"; gone_since=$SECONDS
+  else
+    # A prepare in progress holds the lock: dev cannot start until it finishes.
+    [ ! -d "$RUN_DIR.lock" ] || gone_since=$SECONDS
+    if [ ! -e "$RUN_DIR/seen-running" ] || [ "$RUN_DIR/prepared" -nt "$RUN_DIR/seen-running" ]; then limit=$START; else limit=$GRACE; fi
+    if [ $((SECONDS - gone_since)) -ge "$limit" ]; then
+      DSB_FROM_WATCH=1 "$SANDBOX_DIR/bin/down" >> "$RUN_DIR/watch.log" 2>&1
+      exit 0
+    fi
+  fi
+  sleep "$POLL"
+done

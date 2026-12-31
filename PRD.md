@@ -67,7 +67,7 @@ IDs R1–R13 follow the original request. "Acceptance" is how it is shown to be 
 | R6 | Scripts to manually start and stop from a terminal | `bin/up`, `bin/down`, `bin/shell`, `bin/status` | Start, shell and stop with no editor |
 | R7 | Works terminal-only, in VS Code, and in Zed | `devcontainer.json` with `initializeCommand: bin/prepare`; `bin/up` then attach as fallback | All three flows start a working sandbox |
 | R8 | Several devcontainers can run at once without interfering | Project name from a hash of the project path; no published ports or fixed IPs | Two projects up together with distinct names/networks; neither affects the other |
-| R9 | Completely cleans up when shut down | `bin/down` removes containers, network, volumes, tmpfs, run dir, `.env`; state ephemeral by default | `docker ps -a`, `network ls`, `volume ls` show nothing for the project (images aside) |
+| R9 | Completely cleans up when shut down | `bin/down` removes containers (found by label, whoever started them), network, volumes, tmpfs, run dir, `.env`; `bin/watch` runs it automatically after `dev` stops; state ephemeral by default | `docker ps -a`, `network ls`, `volume ls` show nothing for the project (images aside) |
 | R10 | Minimal dependencies | docker/podman + compose, bash, tar, sha256sum/shasum; optional extras | Dependency budget in section 6 holds |
 | R11 | Runs `ubuntu:latest` | All Dockerfile targets build `FROM ubuntu:latest` | `bin/verify`/image inspection |
 | R12 | Can be deployed and run inside itself, or on bare metal | Scripts need only an engine CLI/socket; host path overrides (`SANDBOX_HOST_PROJECT_DIR`, `SANDBOX_HOST_DIR`); runtime fallback. **Self-nesting from inside a dev container is not designed yet** (see section 11) | Bare metal and from a VM: start works. Nested: a sandbox can start another sandbox from inside the dev container without mounting the host engine socket or running privileged |
@@ -87,7 +87,8 @@ dev (no secrets) ──▶ secrets-proxy ──▶ allowed upstream API   (adds 
       │            └▶ mitm (optional) ─▶ egress ─▶ allowlist   (swaps placeholders)
       └──────────▶ egress (squid) ───▶ allowlisted hosts
 ```
-- Services: `dev`, `secrets-proxy` (nginx), `egress` (squid), `mitm` (mitmproxy, optional). Sidecars run read-only with no capabilities.
+- Services: `dev` (`compose.yaml`), `secrets-proxy` (nginx), `egress` (squid), `mitm` (mitmproxy, optional) (`compose.sidecars.yaml`). Sidecars run read-only with no capabilities. Editors start only `dev`, under their own compose project name; `bin/prepare` starts the sidecars and waits until they are healthy. All containers carry the label `devsandbox.project`, which `bin/down`, `bin/shell`, `bin/verify` use to find them.
+- Cleanup: an editor only stops containers, so `bin/prepare` starts `bin/watch` (`AUTO_DOWN=1`); once `dev` has been stopped for ~30 s it runs `bin/down`.
 - Secret lifecycle: host backend → `bin/prepare` memory → stdin → `inject` → proxy tmpfs → rendered config. Restarting a sidecar clears its secrets; `prepare` re-stages them.
 - Runtime selection: Kata (needs `/dev/kvm`) → gVisor → engine default. Sidecars use the engine default unless `SIDECAR_RUNTIME` is set.
 - Networking: network created by `prepare` (`--internal`, `gateway_mode_ipv4=isolated` where supported) and removed by `down`; sidecar IPs injected via `extra_hosts` so Kata/gVisor need no embedded DNS.
@@ -140,7 +141,8 @@ Compatibility matrix (target support level):
 ## 11. Risks and open questions
 
 - **R12 self-nesting.** The dev container deliberately has no engine. Options: rootless podman inside the dev container, or a Kata VM with its own engine; the host engine socket must never be mounted. Needs a design decision and test.
-- The editor must honour `COMPOSE_PROJECT_NAME` from the generated `.env`, otherwise dev and sidecars land on different networks.
+- The devcontainer CLI probably ignores `COMPOSE_PROJECT_NAME` from `.env` and uses its own project name. The design no longer depends on it (labels, sidecars in a separate compose file, fixed volume name), but it has not been confirmed on a real host.
+- `bin/watch` cleans up after any stop of `dev` (also a manual `docker stop`), and a first start that takes longer than `DSB_WATCH_START` (900 s) is cleaned up too. Behaviour unconfirmed with real editors.
 - Zed may not run `initializeCommand`.
 - The Claude apt signer fingerprint in the Dockerfile is unverified.
 - Docker below 28 cannot hide the bridge address.

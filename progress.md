@@ -4,7 +4,7 @@ Decision record and session history. Current feature status is in the README ("I
 
 ## Current state (2026-12-31)
 - The whole implementation is written and committed (`fce8399`, branch `refactor`) but has **never run on a real container engine**.
-- Only static checks have been done (see the session log). No image has been built; `compose.yaml` has not been parsed by compose.
+- Only static checks have been done (see the session log). No image has been built; neither compose file has been parsed by compose.
 
 ## Decisions and reasoning
 
@@ -26,7 +26,10 @@ Decision record and session history. Current feature status is in the README ("I
 | Three project mount modes (`rw-protect-git` default, `rw`, `copy`) | User asked to choose in config; protecting hooks/config stops host-executed code planting | One fixed mode |
 | `.git/hooks`/`.git/config` overlays use a variable mount target pointing to a harmless path when not applicable | Compose can't conditionally include a volume; a missing `.git` would otherwise create one in the project | Separate override files per mode |
 | Passthrough env secrets opt-in via `~/.config/devsandbox/passthrough.env`, with warnings | Preserves the standard method without making it the default | Silent support, or blocking it |
-| `initializeCommand` runs `bin/prepare`, which also starts the sidecars | Secrets and runtime must exist before compose starts `dev`; same code path as `bin/up` | Editors attach to a running container only |
+| `initializeCommand` runs `bin/prepare`, which starts the sidecars but not `dev` | Secrets and runtime must exist before the editor starts `dev`; `bin/up` = `prepare` + start `dev` | Editors attach to a running container only; `prepare --up` (the editor would start a second `dev`) |
+| Sidecars in `compose.sidecars.yaml`, `dev` alone in `compose.yaml`, no `depends_on` | An editor runs compose under its own project name; with `depends_on` it pulled in its own, unconfigured sidecars (theory for "egress unhealthy") and `bin/down` could not see them. `prepare` now waits for sidecar health itself | One file with `runServices` (depends_on still pulls the sidecars in) |
+| Containers found by label `devsandbox.project`, not by compose project; sandbox-project volume has a fixed name | Works whatever project name started them; `bin/down` removes by label | Matching the editor's project name |
+| `bin/watch` (AUTO_DOWN=1) runs `bin/down` ~30 s after `dev` stops | Editors can only stop containers; R9 wants nothing left behind. Polling, not `events`, for podman; a new `prepare` after dev vanished switches to the long start timeout so editor rebuilds are not cleaned up | A host hook (no editor offers one); documenting a manual `bin/down` |
 | Secret values limited to `[A-Za-z0-9._~+/=:-]` | Values are rendered into nginx config and passed through a line protocol; excludes quote, `$`, `;`, whitespace | Escaping |
 | Compose rendering done in `proxy/entrypoint.sh` (POSIX sh), not a template engine | No extra dependency; testable on the host with redirected paths | envsubst/python |
 | Podman supported best-effort | Requested, but rootless uid mapping and runtime discovery are untested | Docker only |
@@ -34,7 +37,7 @@ Decision record and session history. Current feature status is in the README ("I
 
 ## Open questions
 - Requirement 12 as stated ("run inside itself") is **not met**: no sandbox can start another sandbox from inside its own dev container. Candidate designs: rootless podman inside the dev container; a Kata VM with its own engine. The host engine socket must not be mounted.
-- Does the dev containers CLI honour `COMPOSE_PROJECT_NAME` from `.env`? If not, dev and sidecars end up on different networks.
+- Does the dev containers CLI honour `COMPOSE_PROJECT_NAME` from `.env`? Probably not; the design no longer depends on it. Was the "egress unhealthy" failure under Zed really a second sidecar set? Unconfirmed.
 - Does Zed run `initializeCommand`?
 - Is the Claude apt signer fingerprint in the Dockerfile correct?
 - Does mitm mode work (CA bundle, upstream chaining through squid)?
@@ -45,8 +48,18 @@ Decision record and session history. Current feature status is in the README ("I
 3. Start two projects at once; run `bin/down` and check for residue.
 4. VS Code and Zed flows; macOS, WSL2 and podman passes.
 5. Design and test R12 nesting.
+6. Check the watcher with a real editor: close Zed/VS Code, confirm cleanup after ~30 s; rebuild the container, confirm no cleanup.
 
 ## Session log (newest first)
+
+### 2026-12-31 (later): start/stop reliability and less duplication
+- Problem: under Zed, egress was reported unhealthy and `bin/down` left the containers Zed started. Theory (not confirmed, no engine here): the devcontainer CLI runs compose under its own project name; `dev` had `depends_on` on the sidecars, so the editor created a second, unconfigured sidecar set that `bin/down` (project `dsb-<hash>`) could not see.
+- Decisions (from an interview): no separate diagnosis step; `bin/prepare` and `bin/up` stay separate files (the editor needs `prepare` alone) and duplication moves into `lib/common.sh`; `bin/down` finds everything by label and closing the editor triggers automatic cleanup.
+- Changed: `compose.yaml` is `dev` only (labels, no `depends_on`, fixed `sandbox-project` volume name, no `working_dir`); new `compose.sidecars.yaml`; `lib/common.sh` gained `init_env`, `dc_dev`/`dc_sidecars` (replace `dc`), `dev_id`/`dev_exec`/`dev_up`, `lock_acquire`, watcher helpers and the steps `prepare` used to inline (`collect_secrets`, `gen_dev_env`, `ensure_network`, `start_sidecars`, `seed_copy_volume`); `prepare` now waits for egress health itself (compose used to); `bin/shell|verify|sync-out|status|down` find `dev` by label; new `bin/watch` and `AUTO_DOWN` in `sandbox.conf`; `devcontainer.json` lost `remoteUser`.
+- Deviations from the plan: `bin/secret` keeps its own setup (set/list/rm must work without an engine); `init_env` does not call `detect_runtime` (it warns and queries the engine), callers that start containers do; watcher gives up on a dev that never starts after 900 s and then runs `bin/down`.
+- Tested with a stub engine only: `prepare` does not start `dev`; `up` does; watcher survives a short blip, cleans up after the grace period, survives an editor-style rebuild (prepare after dev vanished) and cleans up after the longer start timeout; `down` removes by label, stops the watcher and leaves no run files, lock or `.env`; `AUTO_DOWN=0` starts no watcher. `bash -n`/`sh -n` clean.
+- Not tested: compose parsing of the two files, real health checks, any real editor. Learned: a watcher must tell "editor stopped dev" from "editor is rebuilding dev"; the `prepare` marker file versus the last-seen-running marker does that.
+
 
 ### 2026-12-31
 - Interviewed on documentation, then wrote `CLAUDE.md`, `PRD.md` and this file; added an Implementation status section and a not-yet-verified banner to the README.
