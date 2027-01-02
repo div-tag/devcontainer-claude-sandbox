@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-# Show this project's sandbox containers and the other devsandboxes on this host.
-set -euo pipefail
-. "$(cd "$(dirname "$0")" && pwd -P)/../lib/common.sh"
-init_env
-echo "this project: $PROJECT ($PROJECT_DIR)"
-"$ENGINE" ps -a --filter "label=devsandbox.project=$PROJECT" --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'
-echo; echo "all devsandboxes:"
-"$ENGINE" ps -a --format '{{.Label "devsandbox.project"}}' | grep '^dsb-' | sort | uniq -c || echo "  none"

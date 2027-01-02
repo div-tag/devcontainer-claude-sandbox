@@ -1,8 +1,0 @@
-#!/usr/bin/env bash
-# Start the sandbox from a terminal: bin/up [--build]
-set -euo pipefail
-here=$(cd "$(dirname "$0")" && pwd -P)
-"$here/prepare" "$@"
-. "$here/../lib/common.sh"
-init_env
-dev_up

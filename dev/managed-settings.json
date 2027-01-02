@@ -1,6 +1,0 @@
-{
-  "env": {
-    "ANTHROPIC_BASE_URL": "http://secrets-proxy:8080/anthropic"
-  },
-  "skipWebFetchPreflight": true
-}

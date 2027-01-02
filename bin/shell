@@ -1,7 +1,0 @@
-#!/usr/bin/env bash
-# Open a shell (or run a command) inside the sandbox: bin/shell [command...]
-set -euo pipefail
-. "$(cd "$(dirname "$0")" && pwd -P)/../lib/common.sh"
-init_env
-[ $# -gt 0 ] || set -- sh -c 'command -v zsh >/dev/null 2>&1 && exec zsh || exec bash'
-dev_exec "$@"

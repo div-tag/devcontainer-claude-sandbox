@@ -1,5 +1,0 @@
-#!/bin/sh
-# Container main process: seed Claude's state (skips the login wizard), then idle.
-mkdir -p "$HOME/.claude"
-[ -f "$HOME/.claude/.claude.json" ] || echo '{"hasCompletedOnboarding": true}' > "$HOME/.claude/.claude.json"
-exec sleep infinity
