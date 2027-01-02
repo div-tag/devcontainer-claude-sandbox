@@ -34,6 +34,18 @@ Then open the project in VS Code and choose "Reopen in Container", or open it in
 
 The repo also contains maintainer files (AGENTS.md, docs/, tests/). They land in `.devcontainer/` and are harmless.
 
+## Run from the command line
+
+Without an editor, run these on the host from anywhere inside the project:
+
+```sh
+.devcontainer/bin/up                # build, start, and open a shell as dev
+.devcontainer/bin/up -- git status  # run one command instead
+.devcontainer/bin/down              # stop and remove the container
+```
+
+`bin/up` uses Docker or Podman, whichever is installed (set `CONTAINER_RUNTIME` to choose). It rebuilds the image every time, so Dockerfile changes apply, and it mounts the project at `/workspaces/<project>`. It passes the same `runArgs` as `devcontainer.json`.
+
 ## Customize
 
 Fork this repo and edit the files. There is no configuration layer.

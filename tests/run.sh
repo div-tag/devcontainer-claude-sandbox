@@ -73,6 +73,7 @@ fi
 run_test() {
   case "$1" in
     commit-msg) sh "tests/test-$1.sh" "$msg" ;;
+    cli) CLI_E2E="$e2e" sh "tests/test-$1.sh" ;;
     *) sh "tests/test-$1.sh" ;;
   esac
 }

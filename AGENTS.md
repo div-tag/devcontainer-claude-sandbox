@@ -8,7 +8,7 @@ This repo's root is the contents of a `.devcontainer/` folder. Projects add it v
 
 ## Layout
 
-- `devcontainer.json`, `Dockerfile`, `.dockerignore`: the production container. They must never reference `tests/`.
+- `devcontainer.json`, `Dockerfile`, `.dockerignore`, `bin/`: the production container (`bin/up` and `bin/down` are the command-line launchers). They must never reference `tests/`.
 - `tests/`: **all tests and nothing else.** `run.sh` is the single entry point; every test is `tests/test-<name>.sh`: `lint` (linters), `style-index`, `docs` (docs vs config, production-vs-tests separation), `commit-msg`, and `verify` (slow container build, run with `--e2e`).
 - `docs/style/`: style guides and `INDEX.md`. `docs/decisions.md`: decision log. `docs/compatibility.md`: editor and runtime notes.
 

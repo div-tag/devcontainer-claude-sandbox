@@ -20,7 +20,7 @@ prettier_files=""
 markdown_files=""
 for f in $all_files; do
   case "$f" in
-    *.sh) shell_files="$shell_files $f" ;;
+    *.sh | bin/up | bin/down) shell_files="$shell_files $f" ;;
   esac
   case "$f" in
     *.json | .prettierrc) prettier_files="$prettier_files $f" ;;

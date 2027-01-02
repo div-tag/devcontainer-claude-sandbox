@@ -30,8 +30,8 @@ for arg in $(grep -o '"--[^"]*"' devcontainer.json | tr -d '"'); do
 done
 
 # Production files must not depend on tests.
-if grep -n "tests/" Dockerfile devcontainer.json; then
-  fail "production files (Dockerfile, devcontainer.json) must not reference tests/"
+if grep -rn "tests/" Dockerfile devcontainer.json bin; then
+  fail "production files (Dockerfile, devcontainer.json, bin/) must not reference tests/"
 fi
 
 tools=$(sed -n 's/^# DOC-TOOLS: *//p' Dockerfile)

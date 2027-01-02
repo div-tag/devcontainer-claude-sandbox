@@ -1,0 +1,46 @@
+#!/bin/sh
+# Build the image, start the project's dev container if needed, and run a
+# command in it (default: a login shell). Runs on the host: Linux or macOS
+# with Docker or Podman. Usage: bin/up [--] [command [args...]]
+# Environment: CONTAINER_RUNTIME (docker or podman), UP_DRY_RUN=1 (print the
+# commands instead of running them).
+set -eu
+
+case "${1:-}" in
+  -h | --help)
+    sed -n '2,6p' "$0"
+    exit 0
+    ;;
+  --) shift ;;
+esac
+
+# shellcheck source=lib/common.sh
+. "$(dirname "$0")/lib/common.sh"
+
+# Same flags the editors pass, read from the one place they are defined.
+run_args=$(grep -o '"--[^"]*"' "$repo/devcontainer.json" | tr -d '"' | tr '\n' ' ')
+user=$(sed -n 's/.*"remoteUser"[^"]*"\([^"]*\)".*/\1/p' "$repo/devcontainer.json")
+
+[ "$#" -gt 0 ] || set -- bash -l
+
+run "$rt" build -t "$image" -f "$repo/Dockerfile" "$repo"
+
+running=$("$rt" inspect -f '{{.State.Running}}' "$container" 2>/dev/null || true)
+if [ "$running" != "true" ]; then
+  # A stopped leftover with the same name would block the new one.
+  [ -z "$running" ] || run "$rt" rm -f "$container"
+  extra=""
+  # Rootless Podman outside: keep the host uid so the mount is writable.
+  case "$(basename "$rt")" in podman) extra="--userns=keep-id" ;; esac
+  # shellcheck disable=SC2086 # run_args and extra are lists of separate flags
+  run "$rt" run -d --name "$container" $run_args $extra \
+    -v "$project:$mount" -w "$mount" "$image" sleep infinity
+fi
+
+tty="-i"
+if [ -t 0 ] && [ -t 1 ]; then tty="-it"; fi
+if [ "${UP_DRY_RUN:-0}" = "1" ]; then
+  printf '%s\n' "$rt exec $tty -u $user -w $mount $container $*"
+else
+  exec "$rt" exec "$tty" -u "$user" -w "$mount" "$container" "$@"
+fi

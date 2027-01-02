@@ -1,0 +1,23 @@
+#!/bin/sh
+# Stop and remove the project's dev container started by bin/up. Runs on the
+# host. Usage: bin/down
+# Environment: CONTAINER_RUNTIME (docker or podman), UP_DRY_RUN=1 (print the
+# commands instead of running them).
+set -eu
+
+case "${1:-}" in
+  -h | --help)
+    sed -n '2,5p' "$0"
+    exit 0
+    ;;
+esac
+
+# shellcheck source=lib/common.sh
+. "$(dirname "$0")/lib/common.sh"
+
+if [ "${UP_DRY_RUN:-0}" != "1" ] && ! "$rt" inspect "$container" >/dev/null 2>&1; then
+  echo "down: no container named '$container'"
+  exit 0
+fi
+run "$rt" stop -t 1 "$container"
+run "$rt" rm "$container"

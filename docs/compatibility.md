@@ -23,3 +23,10 @@ These are needed so rootless Podman can run inside the container. The exact mini
 - macOS with Docker Desktop or Colima, including Apple Silicon: untested. Nested Podman may need different settings.
 - Windows with WSL2: untested. Keep the repo in the WSL filesystem, not under `/mnt/c`.
 - Rootless Podman as the outer runtime: untested. UID mapping may differ from Docker.
+
+## Command line
+
+- `bin/up` and `bin/down` with Docker Engine on Linux: untested.
+- `bin/up` and `bin/down` with Podman as the outer runtime (`--userns=keep-id`): untested.
+- macOS hosts: untested.
+- Dry-run checks of the generated commands pass in `tests/test-cli.sh`.

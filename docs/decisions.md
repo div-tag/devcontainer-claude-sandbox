@@ -52,3 +52,12 @@ Revisit dropping Node if it proves heavy.
 - `tests/run.sh` is the single entry point. It fails if `tests/` holds a file not named `test-*.sh` (except `run.sh`), or if a `test-*.sh` exists outside `tests/`. `tests/test-docs.sh` fails if the Dockerfile or `devcontainer.json` references `tests/`.
 - Tests still land in `.devcontainer/tests/` in host projects (separation is organizational only). `.dockerignore` keeps `tests/` and `docs/` out of the image build context.
 - `docs/` and the linter configs stay where they are; they are not tests.
+
+## 2027-01-02: Command-line launchers
+
+- `bin/up` and `bin/down` start the container without an editor, on Linux or macOS with Docker or Podman (`CONTAINER_RUNTIME` forces one). `bin/up [--] [command...]` runs a command or a login shell; `bin/down` removes the container.
+- The launchers read `runArgs` and `remoteUser` from `devcontainer.json` with `grep` and `sed`, as `tests/test-verify.sh` does. This keeps one source of truth. A shared environment variable was rejected: `${localEnv:X}` expands to one string, so it cannot carry several flags, an unset variable becomes an empty argument, and editors started from a GUI do not reliably inherit shell variables.
+- `bin/up` builds the image on every launch and relies on layer caching, so Dockerfile edits always take effect.
+- The container is named `<project>-devcontainer` and persists between `bin/up` calls (started with `sleep infinity`, then `exec`), so `bin/down` has something to remove. A project inside `.devcontainer/` mounts its parent at `/workspaces/<project>`.
+- With Podman as the outer runtime, `--userns=keep-id` makes the mounted files writable by the `dev` user.
+- `bin/` is in `.dockerignore`, and the launchers never reference `tests/`. Tests are in `tests/test-cli.sh`, which supports `UP_DRY_RUN=1` in the scripts to print commands instead of running them.

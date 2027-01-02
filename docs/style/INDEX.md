@@ -9,6 +9,8 @@ Format: one list entry per line, with the glob in backticks, then a colon, then 
 Value is the guide file in this directory.
 
 - `*.sh`: shell.md
+- `bin/up`: shell.md
+- `bin/down`: shell.md
 - `Dockerfile`: dockerfile.md
 - `*.Dockerfile`: dockerfile.md
 - `*.md`: markdown.md
