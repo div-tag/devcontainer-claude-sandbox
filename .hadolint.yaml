@@ -1,0 +1,7 @@
+ignored:
+  # DL3007: ubuntu:latest is deliberate (docs/decisions.md).
+  - DL3007
+  # DL3008: apt packages follow the rolling Ubuntu release, so no pins.
+  - DL3008
+  # DL3016: npm tools are unpinned on purpose, tests/test-verify.sh is the canary.
+  - DL3016

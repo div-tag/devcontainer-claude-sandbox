@@ -1,0 +1,21 @@
+{
+  "name": "devcontainer",
+  "build": { "dockerfile": "Dockerfile", "context": "." },
+  "remoteUser": "dev",
+  "runArgs": [
+    "--device=/dev/fuse",
+    "--security-opt=seccomp=unconfined",
+    "--security-opt=apparmor=unconfined"
+  ],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "EditorConfig.EditorConfig",
+        "timonwong.shellcheck",
+        "exiasr.hadolint",
+        "esbenp.prettier-vscode",
+        "DavidAnson.vscode-markdownlint"
+      ]
+    }
+  }
+}
