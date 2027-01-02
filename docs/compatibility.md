@@ -6,16 +6,18 @@ Status key: **tested** means verified by hand or by `tests/test-verify.sh`; **un
 
 - VS Code with the Dev Containers extension: untested.
 - Zed native devcontainer support: untested. Zed ignores `customizations.vscode`. Whether Zed honors Compose-based configs and `initializeCommand` is unverified.
-- Allowed `devcontainer.json` fields: `name`, `dockerComposeFile`, `service`, `workspaceFolder`, `remoteUser`, `initializeCommand`, and `customizations` (only `customizations.vscode`). Adding others requires checking Zed support first and recording it here.
-- `initializeCommand` runs on the host, before the container is created, in the project folder. It runs `bin/lib/detect-runtime.sh`, so it must stay POSIX `sh` and work on Linux, macOS, and WSL2.
+- Allowed `devcontainer.json` fields: `name`, `dockerComposeFile`, `service`, `workspaceFolder`, `remoteUser`, `shutdownAction`, `initializeCommand`, and `customizations` (only `customizations.vscode`). Adding others requires checking Zed support first and recording it here.
+- `initializeCommand` runs on the host, before the container is created, in the project folder. It runs `bin/lib/editor.sh init`, so it must stay POSIX `sh` and work on Linux, macOS, and WSL2.
+- Editor cleanup: `shutdownAction` is `stopCompose`, which only stops the container. `editor.sh` starts a detached watcher that removes the stopped container, its image and network once the editor has stopped it, and every open first sweeps stopped containers of the project. If the watcher dies (editor kills the process group, reboot, logout), the next open or `bin/down` cleans up. Containers are found by the `devcontainer.local_folder` label that VS Code and the devcontainer CLI set; Zed support for the label, `shutdownAction` and the watcher is untested.
 - Neither editor auto-detects a `devcontainer.json` at the repo root. It works once deployed at `.devcontainer/`. To work on this repo itself, use the devcontainer CLI with `--config`, as `tests/test-verify.sh` does.
 
 ## Compose
 
 - Requires Docker Compose v2 with `include` that accepts a list of paths (v2.20 or later), or `podman compose` backed by it. `podman-compose` may not support `include`: untested.
-- `compose/compose.yaml` includes `compose/compose.dev.yaml` (the `dev` service) and a generated `runtime.yaml` that overrides only runtime-dependent values. The detector writes that file to `$XDG_RUNTIME_DIR/devcontainer/`, else `$XDG_CACHE_HOME/devcontainer/`, else `~/.cache/devcontainer/`. Both the detector and `compose.yaml` use the same nested default rule.
+- `compose/compose.yaml` includes `compose/compose.dev.yaml` (the `dev` service) and a generated `runtime.yaml` that overrides only runtime-dependent values. Each instance (`<project>-devcontainer-<kind>`, or `auto` for editors) has its own file, written to `$XDG_RUNTIME_DIR/devcontainer/<instance>/`, else `$XDG_CACHE_HOME/devcontainer/`, else `~/.cache/devcontainer/`. Both `bin/lib/common.sh` and `compose.yaml` use the same nested default rule, and all temporary files go there too.
 - Whether `include` merges the listed files as base plus overrides, and resolves relative paths against `compose/`, is verified by `tests/test-verify.sh` on a host with Compose: untested until then.
 - The project is mounted at `/workspaces/project`. Editors mount the parent of the folder holding this repo; `bin/up` passes `PROJECT_DIR` for the git toplevel.
+- Several runtimes can run next to each other for one project. `bin/down` removes everything created by `bin/up`; the base image and build cache stay.
 
 ## Container runtimes
 

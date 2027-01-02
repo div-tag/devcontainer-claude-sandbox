@@ -47,6 +47,14 @@ if grep -rn "tests/" compose devcontainer.json bin; then
   fail "production files (compose/, devcontainer.json, bin/) must not reference tests/"
 fi
 
+# Temporary files belong under state_dir (tmpfs or cache), made by common.sh.
+if grep -rn '/tmp\|mktemp' bin | grep -v '^bin/lib/common.sh:'; then
+  fail "bin/ must not use /tmp or mktemp outside bin/lib/common.sh"
+fi
+if grep -rn 'rm -rf\|rm -r ' bin; then
+  fail "bin/ must delete files one by one, not recursively"
+fi
+
 # Docker and Compose files belong in compose/.
 for f in $(git ls-files --cached --others --exclude-standard); do
   case "$f" in

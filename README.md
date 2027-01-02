@@ -41,10 +41,12 @@ Without an editor, run these on the host from anywhere inside the project:
 ```sh
 .devcontainer/bin/up                # build, start, and open a shell as dev
 .devcontainer/bin/up -- git status  # run one command instead
-.devcontainer/bin/down              # stop and remove the container
+.devcontainer/bin/down              # remove everything bin/up created
 ```
 
-`bin/up` uses Docker or Podman, whichever is installed (set `CONTAINER_RUNTIME` to choose), through the same Compose files as the editors. It picks the strongest container runtime that works (Kata, then gVisor, then the engine default; force one with `DEVCONTAINER_RUNTIME=default|kata|gvisor`), rebuilds the image every time so Dockerfile changes apply, and mounts the project at `/workspaces/project`.
+`bin/up` uses Docker or Podman, whichever is installed (set `CONTAINER_RUNTIME` to choose), through the same Compose files as the editors. It picks the strongest container runtime that works (Kata, then gVisor, then the engine default; force one with `DEVCONTAINER_RUNTIME=default|kata|gvisor`) and rebuilds the image every time so Dockerfile changes apply. Each runtime gets its own container, so the same project can run with several runtimes side by side. The project is mounted at `/workspaces/project`.
+
+`bin/down` removes everything `bin/up` created: containers, network, volumes, the built image, and the generated runtime files (`bin/down kata` limits it to one runtime). The shared base image and the engine build cache stay. Editors only stop the container when you close them; a small background watcher then removes it, and the next open or `bin/down` cleans up anything it missed. Generated files live in `$XDG_RUNTIME_DIR/devcontainer` or `~/.cache/devcontainer`, never in `/tmp`.
 
 ## Customize
 

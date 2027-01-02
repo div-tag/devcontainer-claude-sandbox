@@ -33,6 +33,16 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+# Temporary files go to the tmpfs or cache folder (see bin/lib/common.sh),
+# never /tmp. Tests get one directory, TEST_TMP, removed on exit.
+repo=$PWD
+# shellcheck source=../bin/lib/common.sh
+. bin/lib/common.sh
+mkdir -p "$(state_dir)"
+TEST_TMP=$(mktemp -d "$(state_dir)/test.XXXXXX")
+export TEST_TMP
+trap 'find "$TEST_TMP" -delete; prune_state' EXIT
+
 layout_status=0
 # Naming: everything in tests/ is run.sh or test-<name>.sh.
 for f in tests/*; do

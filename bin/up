@@ -1,35 +1,29 @@
 #!/bin/sh
-# Build the image, start the project's dev container if needed, and run a
-# command in it (default: a login shell). Runs on the host: Linux or macOS
-# with Docker or Podman and the compose plugin. Usage: bin/up [--] [command [args...]]
+# Build the image, start the project's dev container for the best available
+# runtime, and run a command in it (default: a login shell). Several runtimes
+# can run side by side; bin/down removes everything. Runs on the host, on
+# Linux or macOS, with Docker or Podman and the compose plugin.
+# Usage: bin/up [--] [command [args...]]
 # Environment: CONTAINER_RUNTIME (docker or podman), DEVCONTAINER_RUNTIME
 # (default, kata or gvisor), UP_DRY_RUN=1 (print the commands instead of
 # running them).
 set -eu
 
-case "${1:-}" in
-  -h | --help)
-    sed -n '2,8p' "$0"
-    exit 0
-    ;;
-  --) shift ;;
-esac
-
 # shellcheck source=lib/common.sh
 . "$(dirname "$0")/lib/common.sh"
+help_flag "$@"
+[ "${1:-}" != "--" ] || shift
+need_engine
 
 user=$(sed -n 's/.*"remoteUser"[^"]*"\([^"]*\)".*/\1/p' "$repo/devcontainer.json")
-
 [ "$#" -gt 0 ] || set -- bash -l
 
-run sh "$repo/bin/lib/detect-runtime.sh"
-run "$rt" compose -p "$container" -f "$compose_file" up -d --build
+# A dry run only prints the command, so it has no kind to report.
+kind=$(run sh "$repo/bin/lib/detect-runtime.sh" --cli)
+id=$(instance_id "${kind:-${DEVCONTAINER_RUNTIME:-default}}")
 
+compose "$id" up -d --build
 tty=""
 if ! [ -t 0 ] || ! [ -t 1 ]; then tty="-T"; fi
-if [ "${UP_DRY_RUN:-0}" = "1" ]; then
-  printf '%s\n' "$rt compose -p $container -f $compose_file exec $tty -u $user -w $mount dev $*"
-else
-  # shellcheck disable=SC2086 # tty is empty or one flag
-  exec "$rt" compose -p "$container" -f "$compose_file" exec $tty -u "$user" -w "$mount" dev "$@"
-fi
+# shellcheck disable=SC2086 # tty is empty or one flag
+compose "$id" exec $tty -u "$user" -w "$mount" dev "$@"

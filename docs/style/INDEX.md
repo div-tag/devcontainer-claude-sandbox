@@ -11,7 +11,7 @@ Value is the guide file in this directory.
 - `*.sh`: shell.md
 - `bin/up`: shell.md
 - `bin/down`: shell.md
-- `Dockerfile`: dockerfile.md
+- `compose/Dockerfile`: dockerfile.md
 - `*.md`: markdown.md
 - `*.json`: json.md
 - `.prettierrc`: json.md

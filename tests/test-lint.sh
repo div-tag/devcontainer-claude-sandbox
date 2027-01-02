@@ -68,10 +68,14 @@ fi
 # Validate the merged Compose model when an engine with compose is present.
 if docker compose version >/dev/null 2>&1; then
   echo "== docker compose config"
-  tmp=$(mktemp -d)
+  tmp="${TEST_TMP:?run this test through tests/run.sh}/lint"
+  mkdir -p "$tmp"
+  repo=$PWD
+  # shellcheck source=../bin/lib/common.sh
+  . bin/lib/common.sh
   XDG_RUNTIME_DIR="$tmp" CONTAINER_RUNTIME=docker DEVCONTAINER_RUNTIME=default \
-    sh bin/lib/detect-runtime.sh >/dev/null
-  XDG_RUNTIME_DIR="$tmp" docker compose -f compose/compose.yaml config -q
-  rm -rf "$tmp"
+    sh bin/lib/detect-runtime.sh --cli >/dev/null
+  XDG_RUNTIME_DIR="$tmp" DEVCONTAINER_ID="$(instance_id default)" \
+    docker compose -f compose/compose.yaml config -q
 fi
 echo "lint: OK"

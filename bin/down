@@ -1,21 +1,35 @@
 #!/bin/sh
-# Stop and remove the project's dev container started by bin/up. Runs on the
-# host. Usage: bin/down
+# Stop and remove everything bin/up started for this project: containers,
+# network, volumes, the built image and the generated runtime files, plus
+# stopped editor containers. Runs on the host. Usage: bin/down [kind ...]
+# With no kind (default, kata or gvisor) every runtime is removed.
 # Environment: CONTAINER_RUNTIME (docker or podman), UP_DRY_RUN=1 (print the
 # commands instead of running them).
 set -eu
 
-case "${1:-}" in
-  -h | --help)
-    sed -n '2,5p' "$0"
-    exit 0
-    ;;
-esac
-
 # shellcheck source=lib/common.sh
 . "$(dirname "$0")/lib/common.sh"
+help_flag "$@"
+need_engine
 
-# Compose needs runtime.yaml to exist (the tmpfs is cleared at reboot); the
-# settings do not matter for removing the container.
-run env DEVCONTAINER_RUNTIME=default sh "$repo/bin/lib/detect-runtime.sh"
-run "$rt" compose -p "$container" -f "$compose_file" down -t 1
+kinds="${*:-$KINDS}"
+for kind in $kinds; do
+  case " $KINDS " in
+    *" $kind "*) ;;
+    *)
+      echo "down: unknown runtime '$kind' (use: $KINDS)" >&2
+      exit 2
+      ;;
+  esac
+  id=$(instance_id "$kind")
+  if instance_exists "$id"; then remove_instance "$id"; fi
+done
+
+if [ "$#" -eq 0 ]; then
+  # Probes of a detector that was killed before it could clean up.
+  for f in "$(state_dir)/$prefix"-probe-*/runtime.yaml; do
+    [ -f "$f" ] || continue
+    remove_instance "$(basename "$(dirname "$f")")"
+  done
+  run sh "$repo/bin/lib/editor.sh" sweep
+fi

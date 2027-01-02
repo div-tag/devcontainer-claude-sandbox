@@ -1,33 +1,21 @@
 #!/bin/sh
 # Choose the container runtime (kata, then gVisor, then the engine default) and
-# write compose's runtime.yaml for it. Run by bin/up and by devcontainer.json
-# (initializeCommand) on the host. Usage: sh bin/lib/detect-runtime.sh
+# write the runtime.yaml that compose/compose.yaml includes. Usage:
+#   sh bin/lib/detect-runtime.sh          for editors: writes the "auto" instance
+#   sh bin/lib/detect-runtime.sh --cli    for bin/up: writes this project's
+#                                         instance for the chosen kind
+# Prints the chosen kind (default, kata or gvisor) on stdout; everything else
+# goes to stderr.
 # Environment: CONTAINER_RUNTIME (docker or podman), DEVCONTAINER_RUNTIME
-# (default, kata or gvisor: skip probing), UP_DRY_RUN=1 (probe nothing).
-# The output path follows the same rule as compose/compose.yaml: the first set
-# of XDG_RUNTIME_DIR, XDG_CACHE_HOME, then ~/.cache.
+# (default, kata or gvisor: skip probing), UP_DRY_RUN=1 (write nothing).
 set -eu
 
 repo=$(cd "$(dirname "$0")/../.." && pwd -P)
 # shellcheck source=common.sh
 . "$repo/bin/lib/common.sh"
-
-out_dir="${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}/devcontainer"
-out="$out_dir/runtime.yaml"
-
-# Write runtime.yaml from the template for kind $1 with runtime name $2.
-write() {
-  mkdir -p "$out_dir" || {
-    echo "detect-runtime: cannot create $out_dir" >&2
-    exit 1
-  }
-  tmp=$(mktemp "$out_dir/runtime.XXXXXX") || exit 1
-  sed "s|RUNTIME_NAME|$2|" "$repo/compose/runtime/$1.yaml" >"$tmp"
-  # Rootless Podman outside: keep the host uid so the mount is writable.
-  case "$(basename "$rt")" in podman) printf '    userns_mode: keep-id\n' >>"$tmp" ;; esac
-  chmod 644 "$tmp"
-  mv "$tmp" "$out"
-}
+help_flag "$@"
+need_engine
+exec 3>&1 1>&2
 
 # Print the runtime name the engine registers for kind $1, if any.
 registered() {
@@ -49,43 +37,56 @@ registered() {
   esac 2>/dev/null || true
 }
 
+# Write the runtime file of the final instance and report the choice.
+finish() { # $1 = kind, $2 = runtime name
+  _kind=$1
+  if [ "$mode" = "--cli" ]; then _rid=$(instance_id "$_kind"); else _rid=auto; fi
+  write_runtime "$_rid" "$_kind" "$2"
+  echo "detect-runtime: $_kind ${2:+($2) }-> $(runtime_file "$_rid")"
+  printf '%s\n' "$_kind" >&3
+  exit 0
+}
+
+mode="${1:-}"
+
 if [ -n "${DEVCONTAINER_RUNTIME:-}" ]; then
-  kind="$DEVCONTAINER_RUNTIME"
-  case "$kind" in
-    default) name="" ;;
-    kata) name=$(registered kata | head -n 1) ;;
-    gvisor) name=$(registered gvisor | head -n 1) ;;
+  case "$DEVCONTAINER_RUNTIME" in
+    default) finish default "" ;;
+    kata | gvisor)
+      found=$(registered "$DEVCONTAINER_RUNTIME" | head -n 1)
+      if [ "$DEVCONTAINER_RUNTIME" = kata ]; then fallback=kata; else fallback=runsc; fi
+      finish "$DEVCONTAINER_RUNTIME" "${found:-$fallback}"
+      ;;
     *)
       echo "detect-runtime: DEVCONTAINER_RUNTIME must be default, kata or gvisor" >&2
       exit 2
       ;;
   esac
-  [ "$kind" = default ] || name=${name:-$(if [ "$kind" = kata ]; then echo kata; else echo runsc; fi)}
-  write "$kind" "$name"
-  echo "detect-runtime: $kind (forced), $out"
-  exit 0
 fi
 
 if [ "${UP_DRY_RUN:-0}" = "1" ]; then
-  echo "detect-runtime: dry run, would probe kata, gvisor, default; output $out"
-  exit 0
+  echo "detect-runtime: dry run, would probe kata, gvisor, default"
+  finish default ""
 fi
 
-# The default runtime first: compose needs runtime.yaml to build the image.
-write default ""
-run "$rt" compose -p "$container" -f "$compose_file" build dev >&2
+# Candidates are tried under a throwaway instance that is always removed.
+probe="$prefix-probe-$$"
+trap 'remove_instance "$probe" || true' EXIT
+trap 'exit 1' INT TERM HUP
+
+# The image builds the same whatever the runtime, and compose needs a file.
+write_runtime "$probe" default ""
+compose "$probe" build dev
 
 for kind in kata gvisor; do
-  name=$(registered "$kind" | head -n 1)
-  [ -n "$name" ] || continue
-  write "$kind" "$name"
+  found=$(registered "$kind" | head -n 1)
+  [ -n "$found" ] || continue
+  write_runtime "$probe" "$kind" "$found"
   # Same settings as the real container, including nested Podman.
-  if "$rt" compose -p "$container" -f "$compose_file" run --rm --no-deps -T dev podman info >/dev/null 2>&1; then
-    echo "detect-runtime: $kind ($name), $out"
-    exit 0
+  if compose "$probe" run --rm --no-deps -T dev podman info >/dev/null 2>&1; then
+    finish "$kind" "$found"
   fi
-  echo "detect-runtime: $kind ($name) is registered but failed the smoke test" >&2
+  echo "detect-runtime: $kind ($found) is registered but failed the smoke test"
 done
 
-write default ""
-echo "detect-runtime: default, $out"
+finish default ""

@@ -4,7 +4,8 @@
   "service": "dev",
   "workspaceFolder": "/workspaces/project",
   "remoteUser": "dev",
-  "initializeCommand": "sh -c 'for d in .devcontainer .; do [ -f \"$d/bin/lib/detect-runtime.sh\" ] && exec sh \"$d/bin/lib/detect-runtime.sh\"; done; echo \"detect-runtime.sh not found\" >&2; exit 1'",
+  "shutdownAction": "stopCompose",
+  "initializeCommand": "sh -c 'for d in .devcontainer .; do [ -f \"$d/bin/lib/editor.sh\" ] && exec sh \"$d/bin/lib/editor.sh\" init; done; echo \"editor.sh not found\" >&2; exit 1'",
   "customizations": {
     "vscode": {
       "extensions": [
