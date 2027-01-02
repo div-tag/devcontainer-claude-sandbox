@@ -1,0 +1,11 @@
+# Template for runtime.yaml with gVisor. RUNTIME_NAME is replaced by
+# bin/lib/detect-runtime.sh. gVisor has no usable /dev/fuse, so nested Podman
+# uses the vfs storage driver. Untested: see docs/compatibility.md.
+services:
+  dev:
+    runtime: RUNTIME_NAME
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+    environment:
+      STORAGE_DRIVER: vfs

@@ -1,0 +1,9 @@
+# Entry point for the dev container, used by devcontainer.json and bin/up.
+# Defines no services itself. It merges compose.dev.yaml (the dev service)
+# with runtime.yaml, which bin/lib/detect-runtime.sh writes for the chosen
+# container runtime. The runtime.yaml path must stay in sync with that script:
+# XDG_RUNTIME_DIR if set, else XDG_CACHE_HOME, else ~/.cache.
+include:
+  - path:
+      - compose.dev.yaml
+      - ${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-${HOME}/.cache}}/devcontainer/runtime.yaml

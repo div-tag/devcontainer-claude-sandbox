@@ -5,7 +5,7 @@ A minimal, language-agnostic development container for VS Code and Zed, based on
 ## Requirements
 
 - git
-- Docker or Podman
+- Docker or Podman, with the Compose plugin
 - VS Code with the Dev Containers extension, or Zed
 
 Works on Linux, macOS, and Windows via WSL2. On WSL2, keep your project in the WSL filesystem rather than under `/mnt/c`.
@@ -44,15 +44,15 @@ Without an editor, run these on the host from anywhere inside the project:
 .devcontainer/bin/down              # stop and remove the container
 ```
 
-`bin/up` uses Docker or Podman, whichever is installed (set `CONTAINER_RUNTIME` to choose). It rebuilds the image every time, so Dockerfile changes apply, and it mounts the project at `/workspaces/<project>`. It passes the same `runArgs` as `devcontainer.json`.
+`bin/up` uses Docker or Podman, whichever is installed (set `CONTAINER_RUNTIME` to choose), through the same Compose files as the editors. It picks the strongest container runtime that works (Kata, then gVisor, then the engine default; force one with `DEVCONTAINER_RUNTIME=default|kata|gvisor`), rebuilds the image every time so Dockerfile changes apply, and mounts the project at `/workspaces/project`.
 
 ## Customize
 
-Fork this repo and edit the files. There is no configuration layer.
+Fork this repo and edit the files (Docker and Compose files are in `compose/`). There is no configuration layer.
 
 ## Nested containers
 
-`devcontainer.json` passes a few `runArgs` so rootless Podman works inside. See [docs/compatibility.md](docs/compatibility.md) for why, and for tested platforms.
+The Compose files in `compose/` pass a few device and security settings so rootless Podman works inside. See [docs/compatibility.md](docs/compatibility.md) for why, for runtime selection, and for tested platforms.
 
 ## Maintaining
 

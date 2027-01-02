@@ -1,12 +1,10 @@
 {
   "name": "devcontainer",
-  "build": { "dockerfile": "Dockerfile", "context": "." },
+  "dockerComposeFile": "compose/compose.yaml",
+  "service": "dev",
+  "workspaceFolder": "/workspaces/project",
   "remoteUser": "dev",
-  "runArgs": [
-    "--device=/dev/fuse",
-    "--security-opt=seccomp=unconfined",
-    "--security-opt=apparmor=unconfined"
-  ],
+  "initializeCommand": "sh -c 'for d in .devcontainer .; do [ -f \"$d/bin/lib/detect-runtime.sh\" ] && exec sh \"$d/bin/lib/detect-runtime.sh\"; done; echo \"detect-runtime.sh not found\" >&2; exit 1'",
   "customizations": {
     "vscode": {
       "extensions": [

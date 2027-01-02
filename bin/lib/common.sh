@@ -1,10 +1,12 @@
 #!/bin/sh
 # Shared setup for bin/up and bin/down. Source it; do not run it.
-# Sets: rt (container runtime), repo, project, name, container, image, mount.
-# Reads CONTAINER_RUNTIME (docker or podman; default: first one installed).
+# Sets: rt (container runtime), repo, project, name, container (also the
+# compose project name), compose_file, mount. Exports PROJECT_DIR for compose.
+# Uses a preset repo when the caller is not directly under bin/. Reads
+# CONTAINER_RUNTIME (docker or podman; default: first one installed).
 # shellcheck disable=SC2034 # variables are used by the scripts that source this
 
-repo=$(cd "$(dirname "$0")/.." && pwd -P)
+[ -n "${repo:-}" ] || repo=$(cd "$(dirname "$0")/.." && pwd -P)
 
 rt="${CONTAINER_RUNTIME:-}"
 if [ -z "$rt" ]; then
@@ -32,8 +34,10 @@ fi
 name=$(basename "$project" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9_.-]/-/g; s/^[^a-z0-9]*//')
 [ -n "$name" ] || name="project"
 container="$name-devcontainer"
-image="$name-devcontainer-image"
-mount="/workspaces/$name"
+compose_file="$repo/compose/compose.yaml"
+mount="/workspaces/project" # must match compose/compose.dev.yaml
+PROJECT_DIR="$project"
+export PROJECT_DIR
 
 # Run a command, or only print it when UP_DRY_RUN=1.
 run() {

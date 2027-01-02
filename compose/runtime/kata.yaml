@@ -1,0 +1,10 @@
+# Template for runtime.yaml with Kata Containers. RUNTIME_NAME is replaced by
+# bin/lib/detect-runtime.sh. Untested: see docs/compatibility.md.
+services:
+  dev:
+    runtime: RUNTIME_NAME
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+    environment:
+      STORAGE_DRIVER: vfs

@@ -15,9 +15,7 @@ esac
 # shellcheck source=lib/common.sh
 . "$(dirname "$0")/lib/common.sh"
 
-if [ "${UP_DRY_RUN:-0}" != "1" ] && ! "$rt" inspect "$container" >/dev/null 2>&1; then
-  echo "down: no container named '$container'"
-  exit 0
-fi
-run "$rt" stop -t 1 "$container"
-run "$rt" rm "$container"
+# Compose needs runtime.yaml to exist (the tmpfs is cleared at reboot); the
+# settings do not matter for removing the container.
+run env DEVCONTAINER_RUNTIME=default sh "$repo/bin/lib/detect-runtime.sh"
+run "$rt" compose -p "$container" -f "$compose_file" down -t 1

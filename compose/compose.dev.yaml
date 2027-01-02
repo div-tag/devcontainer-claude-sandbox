@@ -1,0 +1,13 @@
+# The dev service. Runtime-specific settings (runtime, devices, security_opt)
+# must not be set here: list values are appended when files merge, so they
+# could not be overridden. They come from runtime.yaml (see compose.yaml).
+# PROJECT_DIR is set by bin/up; editors use the default, the parent of the
+# folder that holds this repo (compose/ -> devcontainer folder -> project).
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: sleep infinity
+    volumes:
+      - "${PROJECT_DIR:-../..}:/workspaces/project"

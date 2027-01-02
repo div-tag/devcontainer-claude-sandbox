@@ -5,7 +5,7 @@ ARG USERNAME=dev
 ARG USER_UID=1000
 ARG HADOLINT_VERSION=v2.12.0
 
-# DOC-TOOLS: git curl podman fuse-overlayfs slirp4netns shellcheck shfmt hadolint nodejs prettier markdownlint-cli @devcontainers/cli
+# DOC-TOOLS: git curl podman fuse-overlayfs slirp4netns shellcheck shfmt yamllint hadolint nodejs prettier markdownlint-cli @devcontainers/cli
 # Every name above must be installed below and explained in docs/decisions.md.
 
 # --- Base tools and nested rootless Podman ---------------------------------
@@ -38,7 +38,7 @@ RUN mkdir -p "/home/$USERNAME/.config/containers" \
 
 # --- BEGIN linters (split out here if a lean deployed image is wanted) -----
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends shellcheck shfmt \
+    && apt-get install -y --no-install-recommends shellcheck shfmt yamllint \
     && rm -rf /var/lib/apt/lists/* \
     && arch="$(dpkg --print-architecture)" \
     && case "$arch" in amd64) hl=x86_64 ;; arm64) hl=arm64 ;; *) echo "unsupported arch: $arch" >&2; exit 1 ;; esac \

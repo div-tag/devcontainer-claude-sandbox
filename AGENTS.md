@@ -8,7 +8,7 @@ This repo's root is the contents of a `.devcontainer/` folder. Projects add it v
 
 ## Layout
 
-- `devcontainer.json`, `Dockerfile`, `.dockerignore`, `bin/`: the production container (`bin/up` and `bin/down` are the command-line launchers). They must never reference `tests/`.
+- `devcontainer.json`, `compose/` (Compose files, `Dockerfile`, `.dockerignore`, runtime templates), `bin/`: the production container (`bin/up` and `bin/down` are the command-line launchers; `bin/lib/detect-runtime.sh` picks the runtime). They must never reference `tests/`. Only files that configure editors stay outside `compose/`.
 - `tests/`: **all tests and nothing else.** `run.sh` is the single entry point; every test is `tests/test-<name>.sh`: `lint` (linters), `style-index`, `docs` (docs vs config, production-vs-tests separation), `commit-msg`, and `verify` (slow container build, run with `--e2e`).
 - `docs/style/`: style guides and `INDEX.md`. `docs/decisions.md`: decision log. `docs/compatibility.md`: editor and runtime notes.
 
@@ -21,7 +21,7 @@ This repo's root is the contents of a `.devcontainer/` folder. Projects add it v
 5. Keep dependencies minimal. Prefer apt packages and static binaries. Every installed tool is listed on the Dockerfile `DOC-TOOLS` line and explained in `docs/decisions.md`.
 6. Record every decision that changes the Dockerfile, `devcontainer.json`, tooling, or conventions in `docs/decisions.md`. Record test results in `docs/compatibility.md`.
 7. Commit messages follow Conventional Commits, for example `feat(docs): add style guide` (checked manually, see rule 9).
-8. **Tests are separate from production code.** Every test, check, and verification script goes in `tests/` and is named `test-<name>.sh`. Never put test code in production files or elsewhere in the repo, and never reference `tests/` from the Dockerfile or `devcontainer.json`. Add new tests as new `tests/test-<name>.sh` files; `tests/run.sh` discovers them. Always run tests through `sh tests/run.sh`, not by calling test files directly.
+8. **Tests are separate from production code.** Every test, check, and verification script goes in `tests/` and is named `test-<name>.sh`. Never put test code in production files or elsewhere in the repo, and never reference `tests/` from `compose/` or `devcontainer.json`. Add new tests as new `tests/test-<name>.sh` files; `tests/run.sh` discovers them. Always run tests through `sh tests/run.sh`, not by calling test files directly.
 9. Before every commit, run `sh tests/run.sh --msg "<commit message>"`. Do not commit if it fails. After changing the Dockerfile or `devcontainer.json`, also run `sh tests/run.sh --e2e`.
 
 ## Adding a technology or language

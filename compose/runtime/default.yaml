@@ -1,0 +1,10 @@
+# Template for runtime.yaml with the engine's default runtime (no runtime key).
+# Copied by bin/lib/detect-runtime.sh. The settings let rootless Podman run
+# inside the container; see docs/compatibility.md.
+services:
+  dev:
+    devices:
+      - /dev/fuse
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined

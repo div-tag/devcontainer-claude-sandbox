@@ -29,6 +29,7 @@ Each tool and why it is installed. The `DOC-TOOLS` line in the Dockerfile must m
 - `podman`: nested rootless containers.
 - `fuse-overlayfs`: storage driver for rootless Podman.
 - `slirp4netns`: rootless networking for Podman.
+- `yamllint`: YAML linting for Compose files (apt).
 - `shellcheck`: shell linting (apt).
 - `shfmt`: shell formatting (apt).
 - `hadolint`: Dockerfile linting; static binary, downloaded for amd64 and arm64.
@@ -61,3 +62,16 @@ Revisit dropping Node if it proves heavy.
 - The container is named `<project>-devcontainer` and persists between `bin/up` calls (started with `sleep infinity`, then `exec`), so `bin/down` has something to remove. A project inside `.devcontainer/` mounts its parent at `/workspaces/<project>`.
 - With Podman as the outer runtime, `--userns=keep-id` makes the mounted files writable by the `dev` user.
 - `bin/` is in `.dockerignore`, and the launchers never reference `tests/`. Tests are in `tests/test-cli.sh`, which supports `UP_DRY_RUN=1` in the scripts to print commands instead of running them.
+
+## 2027-01-02: Docker Compose and runtime selection
+
+Supersedes "single Dockerfile, no compose" above.
+
+- One definition for VS Code, Zed, and the CLI: `compose/compose.yaml`. Before, `devcontainer.json` (`build`, `runArgs`) and `bin/up` each described the container, and `bin/up` parsed the JSON. Cost: a Compose plugin is now a host prerequisite.
+- Layout: all Docker and Compose files are in `compose/` (`Dockerfile`, `.dockerignore`, `compose.yaml`, `compose.dev.yaml`, `runtime/`). Only `devcontainer.json` stays at the root, because editors read it there. `compose.yaml` defines no services; it includes `compose.dev.yaml` (the `dev` service) and a generated `runtime.yaml` that overrides just the runtime and the settings that depend on it. List values in Compose files are appended when merged, so `compose.dev.yaml` sets no `devices` or `security_opt`.
+- Runtime preference: Kata, then gVisor, then the engine's default runtime (no `runtime:` key, so it works for Docker's `runc` and Podman's `crun` alike). Stronger isolation is preferred when it works, and the fallback needs no hardcoded name. `bin/lib/detect-runtime.sh` asks the engine which runtimes are registered, then starts a throwaway container with each candidate's real settings and runs `podman info` inside, because a registered runtime can still fail (for example Kata without `/dev/kvm`).
+- Per-runtime settings live in `compose/runtime/{default,kata,gvisor}.yaml`. Kata and gVisor use the `vfs` storage driver for nested Podman instead of `/dev/fuse`. These two are untested (see `docs/compatibility.md`).
+- The detector runs from `initializeCommand` (editors) and from `bin/up`. It writes `runtime.yaml` outside the repo: `$XDG_RUNTIME_DIR/devcontainer/` (tmpfs), else `$XDG_CACHE_HOME/devcontainer/`, else `~/.cache/devcontainer/`. `compose.yaml` uses the same nested default in its `include` path and the detector writes exactly one file, so no stub file, `.env`, or `${localEnv}` is needed. The runtime is a property of the host, so there is one file per user. `bin/down` rewrites it with the default template when it is missing, since Compose needs it to exist.
+- `initializeCommand` runs in the project folder, so it looks for the script in `.devcontainer/` and then the current folder (for working on this repo directly).
+- `bin/up` exports `PROJECT_DIR` so the mount is the git toplevel even when this repo is used directly; editors get the default, the parent of the folder holding the repo. The mount path is fixed at `/workspaces/project`.
+- `yamllint` lints Compose files (Prettier formats them); apt package, no extra runtime. Style rules are in `docs/style/yaml.md`. The rules come from Docker's conventions and common practice because there is no official Compose style guide.

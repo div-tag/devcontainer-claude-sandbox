@@ -12,10 +12,11 @@ Value is the guide file in this directory.
 - `bin/up`: shell.md
 - `bin/down`: shell.md
 - `Dockerfile`: dockerfile.md
-- `*.Dockerfile`: dockerfile.md
 - `*.md`: markdown.md
 - `*.json`: json.md
 - `.prettierrc`: json.md
+- `*.yaml`: yaml.md
+- `*.yml`: yaml.md
 
 ## Exempt
 
@@ -25,5 +26,4 @@ Value is the reason. Exempt files need no guide.
 - `.gitignore`: plain pattern list
 - `.gitattributes`: plain attribute list
 - `.editorconfig`: tool config, formatting is defined by the file itself
-- `.hadolint.yaml`: tiny tool config, each ignore carries a comment
-- `.dockerignore`: plain pattern list
+- `compose/.dockerignore`: plain pattern list
